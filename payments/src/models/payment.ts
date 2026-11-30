@@ -19,6 +19,7 @@ const paymentSchema = new mongoose.Schema(
     orderId: {
       type: String,
       required: true,
+      unique: true, //An order can only be paid once - blocks duplicate payments even under concurrent requests
     },
     stripeId: {
       type: String,

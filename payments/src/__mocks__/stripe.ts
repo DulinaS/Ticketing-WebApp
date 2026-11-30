@@ -20,4 +20,9 @@ export const stripe = {
       });
     }),
   },
+  refunds: {
+    create: jest.fn().mockImplementation((params: any) => {
+      return Promise.resolve({ id: `mock_refund_${Math.random().toString(36).substring(7)}`, charge: params.charge });
+    }),
+  },
 };
