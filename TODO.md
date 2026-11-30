@@ -27,8 +27,8 @@ The AWS cluster is brought up for demos and torn down afterwards.
 
 ## Phase 3 – Payment & order bug fixes
 - [ ] Error handler in `common`: return 500 (not 400) for unexpected errors
-- [ ] Payments: reject paying for an order that is already `complete` (and check for an existing `Payment` for the order)
-- [ ] Payments: make charge creation idempotent (Stripe idempotency key = order id)
+- [x] Payments: reject paying for an order that already has a `Payment` (unique `orderId` index blocks concurrent duplicates)
+- [x] Payments: make charge creation idempotent (Stripe idempotency key = order id + token; refund the extra charge if two cards race)
 - [ ] Orders: block cancelling a `complete` order (or route it to the refund flow in Phase 4)
 - [ ] Orders: publish an `order-updated` event when an order completes so other services' versions stay in sync
 - [ ] Payments: listen for `order-updated` and update its local order copy
