@@ -127,3 +127,96 @@ it('returns a 201 and creates a payment record', async () => {
 
   expect(payment).not.toBeNull();
 });
+
+const buildOrder = async (userId: string) => {
+  const order = Order.build({
+    id: new mongoose.Types.ObjectId().toHexString(),
+    userId,
+    version: 0,
+    price: 20,
+    status: OrderStatus.Created,
+  });
+  await order.save();
+  return order;
+};
+
+it('returns a 400 when paying for an order that has already been paid', async () => {
+  const userId = new mongoose.Types.ObjectId().toHexString();
+  const order = await buildOrder(userId);
+
+  await request(app)
+    .post('/api/payments')
+    .set('Cookie', global.signin(userId))
+    .send({ token: 'tok_visa', orderId: order.id })
+    .expect(201);
+
+  await request(app)
+    .post('/api/payments')
+    .set('Cookie', global.signin(userId))
+    .send({ token: 'tok_visa', orderId: order.id })
+    .expect(400);
+
+  //The customer must only be charged once
+  expect(stripe.charges.create).toHaveBeenCalledTimes(1);
+  expect(await Payment.countDocuments({ orderId: order.id })).toEqual(1);
+});
+
+it('passes the order id and token to Stripe as the idempotency key', async () => {
+  const userId = new mongoose.Types.ObjectId().toHexString();
+  const order = await buildOrder(userId);
+
+  await request(app)
+    .post('/api/payments')
+    .set('Cookie', global.signin(userId))
+    .send({ token: 'tok_visa', orderId: order.id })
+    .expect(201);
+
+  expect(stripe.charges.create).toHaveBeenCalledWith(
+    expect.any(Object),
+    expect.objectContaining({ idempotencyKey: `${order.id}-tok_visa` })
+  );
+});
+
+it('returns a 400 when two payments for the same order arrive at the same time', async () => {
+  const userId = new mongoose.Types.ObjectId().toHexString();
+  const order = await buildOrder(userId);
+  const cookie = global.signin(userId);
+
+  const responses = await Promise.all([
+    request(app)
+      .post('/api/payments')
+      .set('Cookie', cookie)
+      .send({ token: 'tok_visa', orderId: order.id }),
+    request(app)
+      .post('/api/payments')
+      .set('Cookie', cookie)
+      .send({ token: 'tok_visa', orderId: order.id }),
+  ]);
+
+  const statuses = responses.map((r) => r.status).sort();
+  expect(statuses).toEqual([201, 400]);
+  expect(await Payment.countDocuments({ orderId: order.id })).toEqual(1);
+});
+
+it('refunds the extra charge when two payments with different cards arrive at the same time', async () => {
+  const userId = new mongoose.Types.ObjectId().toHexString();
+  const order = await buildOrder(userId);
+  const cookie = global.signin(userId);
+
+  const responses = await Promise.all([
+    request(app)
+      .post('/api/payments')
+      .set('Cookie', cookie)
+      .send({ token: 'tok_visa', orderId: order.id }),
+    request(app)
+      .post('/api/payments')
+      .set('Cookie', cookie)
+      .send({ token: 'tok_mastercard', orderId: order.id }),
+  ]);
+
+  expect(responses.map((r) => r.status).sort()).toEqual([201, 400]);
+  expect(await Payment.countDocuments({ orderId: order.id })).toEqual(1);
+  //Two charges reached Stripe, so the one that wasn't saved must be refunded
+  expect(stripe.charges.create).toHaveBeenCalledTimes(2);
+  expect(stripe.refunds.create).toHaveBeenCalledTimes(1);
+});
