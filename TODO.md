@@ -6,12 +6,12 @@ The AWS cluster is brought up for demos and torn down afterwards.
 
 ---
 
-## Phase 1 – Repo cleanup (done except one)
+## Phase 1 – Repo cleanup (done)
 - [x] Remove hardcoded Stripe secret key from payments tests (use Stripe mock)
 - [x] Stop tracking `node_modules`
 - [x] Fix GitHub Actions trigger syntax so test workflows run
 - [x] Untrack `.env` on `migration/kafka`
-- [ ] Roll the Stripe test secret key in the Stripe dashboard (old key is in git history)
+- [x] Roll the Stripe test secret key in the Stripe dashboard (old key is in git history)
 
 ## Phase 2 – Finish the Kafka migration
 - [x] Merge `main` into `migration/kafka` (keep `node_modules` deleted)
